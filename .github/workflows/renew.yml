@@ -1,0 +1,60 @@
+name: Enzonic Bot Check-in
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 每 6 小时跑一次（UTC）。冷却 12 小时，所以最多一半的运行会真的点签到。
+    # 有 ENZ_API_KEY 时未到时间会直接退出，不启动浏览器，几乎不耗时长。
+    - cron: '0 */6 * * *'
+
+concurrency:
+  group: enzonic-checkin
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checkin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: 安装依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          pip install patchright requests
+          python -m patchright install --with-deps chromium
+
+      - name: 签到
+        env:
+          ENZ_API_KEY: ${{ secrets.ENZ_API_KEY }}
+          ENZ_MAIL_TOKEN: ${{ secrets.ENZ_MAIL_TOKEN }}
+          ENZ_STATE_B64: ${{ secrets.ENZ_STATE_B64 }}
+          ENZ_EMAIL: ${{ secrets.ENZ_EMAIL }}
+          ENZ_PASSWORD: ${{ secrets.ENZ_PASSWORD }}
+          ENZ_SERVER: ${{ secrets.ENZ_SERVER }}
+          ENZ_HEADLESS: 'false'
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
+            python -u enz_renew.py
+
+      - name: 失败时上传截图
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-screenshot
+          path: |
+            login_failed.png
+          if-no-files-found: ignore
