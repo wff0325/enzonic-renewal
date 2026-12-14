@@ -138,6 +138,10 @@ python enz_renew.py --status # 只看状态，打印完整 JSON
 工作流会用 sing-box 起本地 socks5，并导出 `IS_PROXY` / `PROXY_SERVER`，
 脚本自动接管。**代理失败会自动降级为直连**，不会让整次运行失败。
 
+> ⚠️ 已知坑：部分节点会拦 `*.workers.dev`（临时邮箱接口），表现为
+> `net::ERR_CONNECTION_CLOSED`，导致拿不到验证码。脚本已把邮箱域名加进
+> 浏览器代理的 `bypass` 列表，让它走直连，其余流量仍走节点。
+
 ### 运行记录
 
 工作流最后一步会自动删除历史运行记录，**只保留最近一次**，
