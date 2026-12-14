@@ -1,0 +1,5 @@
+.env
+state.json
+login_failed.png
+__pycache__/
+*.pyc
