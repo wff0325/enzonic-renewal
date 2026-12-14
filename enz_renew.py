@@ -108,6 +108,10 @@ if not PROXY and os.environ.get("IS_PROXY", "").lower() == "true":
     PROXY = os.environ.get("PROXY_SERVER") or "socks5://127.0.0.1:1080"
 TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "").strip()
 TG_CHAT_ID = os.environ.get("TG_CHAT_ID", "").strip()
+# Telegram Bot API 反代地址（国内/被墙环境用），留空则用官方地址。
+# 用法：BASE/bot<token>/sendMessage，与官方路径结构一致。
+TG_API_BASE = (os.environ.get("TG_API_BASE", "").strip()
+               or "https://api.telegram.org").rstrip("/")
 
 BOT_URL = f"{BASE_URL}/s/{SERVER_ID}/bot"
 SIGNIN_URL = f"{BASE_URL}/sign-in"
@@ -138,21 +142,20 @@ def notify(title, lines):
         log("Telegram 未配置，跳过通知")
         return
     text = f"<b>{title}</b>\n━━━━━━━━━━━━━━\n" + "\n".join(lines)
-    url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
+    url = f"{TG_API_BASE}/bot{TG_BOT_TOKEN}/sendMessage"
     try:
         import requests
-        proxies = {"http": PROXY, "https": PROXY} if PROXY else None
+        # 通知直连，不走 ENZ_PROXY：签到节点常把 Telegram 也拦了
         r = requests.post(url, json={"chat_id": TG_CHAT_ID, "text": text,
                                      "parse_mode": "HTML",
-                                     "disable_web_page_preview": True},
-                          timeout=15, proxies=proxies)
+                                     "disable_web_page_preview": True}, timeout=20)
         if r.status_code == 200:
             log("Telegram 通知已发送")
         else:
             plain = re.sub(r"<[^>]+>", "", text)
-            requests.post(url, json={"chat_id": TG_CHAT_ID, "text": plain},
-                          timeout=15, proxies=proxies)
-            log(f"Telegram HTML 失败({r.status_code})，已回退纯文本")
+            r2 = requests.post(url, json={"chat_id": TG_CHAT_ID, "text": plain}, timeout=20)
+            log(f"Telegram HTML 失败({r.status_code})，回退纯文本"
+                + ("成功" if r2.status_code == 200 else f"也失败({r2.status_code}) {r2.text[:120]}"))
     except Exception as e:
         log(f"Telegram 通知异常: {e}")
 
@@ -686,11 +689,7 @@ def main():
                 sys.exit(0)
             if result == "SKIP":
                 log("未到签到时间，跳过")
-                notify("🕐 Enzonic 未到签到时间", [
-                    f"<b>服务器</b>　{name}",
-                    f"<b>在线至</b>　{st['until'] or '?'}",
-                    f"<b>提示</b>　　{st['hint'][:80]}",
-                ])
+                # 每 6 小时跑一次，跳过状态每天会有两次，不发 Telegram 免得刷屏
                 sys.exit(0)
 
             notify("❌ Enzonic 签到失败", [
