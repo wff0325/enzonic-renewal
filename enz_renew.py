@@ -236,10 +236,30 @@ def restore_state_file():
         log(f"还原 ENZ_STATE_B64 失败: {e}")
 
 
+def _mail_host():
+    try:
+        return MAIL_API.split("//")[-1].split("/")[0]
+    except Exception:
+        return ""
+
+
+def proxy_cfg():
+    """浏览器代理配置。
+    邮箱接口（workers.dev）在部分节点上会被拦（ERR_CONNECTION_CLOSED），
+    而它本来直连就通，所以加进 bypass 列表让它走直连，其余流量走代理。"""
+    if not PROXY:
+        return None
+    cfg = {"server": PROXY}
+    host = _mail_host()
+    if host:
+        cfg["bypass"] = host
+    return cfg
+
+
 def launch(p):
-    proxy = {"server": PROXY} if PROXY else None
+    proxy = proxy_cfg()
     if PROXY:
-        log(f"代理已启用: {PROXY}")
+        log(f"代理已启用: {PROXY}（邮箱 {_mail_host()} 走直连）")
     else:
         log("代理未启用，直连")
     channel = detect_channel()
