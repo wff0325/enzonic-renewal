@@ -13,7 +13,7 @@
 
 | 操作 | 结果 |
 |---|---|
-| `GET /api/client/account` | ✅ 200，返回账号 `23589` / `23589@431234.xyz` |
+| `GET /api/client/account` | ✅ 200，返回账号信息 |
 | `GET /api/client/servers/73305716/bot` | ✅ 200，返回完整签到状态（含 `can_renew`、`next_renew_at`） |
 | `POST /api/client/servers/73305716/bot/renew` | ❌ **403** `api_key_not_allowed` |
 
@@ -52,7 +52,7 @@ next_renew_at    = 冷却结束时间
 
 ## 三、验证码怎么办（已解决）
 
-登录卡在「新设备邮箱验证码」。你的邮箱是临时邮箱 `23589@431234.xyz`，
+登录卡在「新设备邮箱验证码」。该账号绑定的是一个临时邮箱，
 它有一套 HTTP 接口，脚本可以直接取码，**现在登录是完全自动的**：
 
 ```
@@ -118,12 +118,30 @@ python enz_renew.py --status # 只看状态，打印完整 JSON
 | `ENZ_SERVER` | ✅ | `73305716` |
 | `ENZ_STATE_B64` | ❌ | 想省掉登录步骤时用：`state.json` 的 base64 |
 | `TG_BOT_TOKEN` / `TG_CHAT_ID` | ❌ | Telegram 通知 |
-| `ENZ_PROXY` | ❌ | 代理，机房 IP 被 CF 拦时用 |
+| `ENZ_PROXY` | ❌ | 本地代理，如 `http://127.0.0.1:1081` |
+| `NODE_LINK` | ❌ | 分享链接形式的代理节点（`hysteria2://` `vless://` `vmess://` `socks5://` 等），用于可选代理 |
 
 `.github/workflows/renew.yml` 默认每 6 小时跑一次（`xvfb` + 有头浏览器，抗 CF 更稳）。
 
 > `ENZ_STATE_B64` 生成方式：
 > `python -c "import base64;print(base64.b64encode(open('state.json','rb').read()).decode())"`
+
+### 代理（可选）
+
+实测 GitHub 机房 IP **直连就能过 CF**，所以代理默认关闭。需要时二选一：
+
+- 仓库 **Variables** 里加 `USE_PROXY=true`（定时任务也生效）；
+- 手动运行时勾选 `use_proxy`。
+
+代理节点配在 Secret `NODE_LINK`，格式为分享链接，例如
+`hysteria2://uuid@server:port?sni=...&insecure=1#备注`。
+工作流会用 sing-box 起本地 socks5，并导出 `IS_PROXY` / `PROXY_SERVER`，
+脚本自动接管。**代理失败会自动降级为直连**，不会让整次运行失败。
+
+### 运行记录
+
+工作流最后一步会自动删除历史运行记录，**只保留最近一次**，
+所以 Actions 页面不会堆积。
 
 ## 六、代码结构
 
