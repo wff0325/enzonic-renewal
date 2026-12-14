@@ -118,6 +118,7 @@ python enz_renew.py --status # 只看状态，打印完整 JSON
 | `ENZ_SERVER` | ✅ | `73305716` |
 | `ENZ_STATE_B64` | ❌ | 想省掉登录步骤时用：`state.json` 的 base64 |
 | `TG_BOT_TOKEN` / `TG_CHAT_ID` | ❌ | Telegram 通知 |
+| `TG_API_BASE`（变量） | ❌ | Telegram Bot API 反代地址，如 `http://host:port`，留空用官方 |
 | `ENZ_PROXY` | ❌ | 本地代理，如 `http://127.0.0.1:1081` |
 | `NODE_LINK` | ❌ | 分享链接形式的代理节点（`hysteria2://` `vless://` `vmess://` `socks5://` 等），用于可选代理 |
 
@@ -142,10 +143,18 @@ python enz_renew.py --status # 只看状态，打印完整 JSON
 > `net::ERR_CONNECTION_CLOSED`，导致拿不到验证码。脚本已把邮箱域名加进
 > 浏览器代理的 `bypass` 列表，让它走直连，其余流量仍走节点。
 
-### 运行记录
+### 通知
 
-工作流最后一步会自动删除历史运行记录，**只保留最近一次**，
-所以 Actions 页面不会堆积。
+签到成功 / 失败会发 Telegram；「未到签到时间」不发（每 6 小时一次会刷屏）。
+
+`api.telegram.org` 在国内直连不通，所以支持 Bot API 反代：
+在仓库 **Variables** 里设 `TG_API_BASE=http://host:port`，脚本会请求
+`${TG_API_BASE}/bot<token>/sendMessage`。通知**不走签到代理**，直连反代地址。
+
+### 运行记录与时间戳
+
+- 工作流倒数第二步会提交 `time.txt`（北京时间），避免仓库长期无提交被 GitHub 暂停定时任务；
+- 最后一步自动删除历史运行记录，**只保留最近一次**，Actions 页面不会堆积。
 
 ## 六、代码结构
 
@@ -153,6 +162,7 @@ python enz_renew.py --status # 只看状态，打印完整 JSON
 enz_renew.py              主脚本（API 前置判断 + 浏览器签到）
 .github/workflows/renew.yml  定时任务
 requirements.txt
+time.txt                  每次运行自动更新的时间戳
 .env                      账号 / API 密钥（不提交）
 state.json                登录会话（不提交）
 ```
