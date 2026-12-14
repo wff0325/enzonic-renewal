@@ -238,6 +238,10 @@ def restore_state_file():
 
 def launch(p):
     proxy = {"server": PROXY} if PROXY else None
+    if PROXY:
+        log(f"代理已启用: {PROXY}")
+    else:
+        log("代理未启用，直连")
     channel = detect_channel()
     if channel:
         try:
