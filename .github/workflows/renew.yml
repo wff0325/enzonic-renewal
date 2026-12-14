@@ -2,6 +2,11 @@ name: Enzonic Bot Check-in
 
 on:
   workflow_dispatch:
+    inputs:
+      login_only:
+        description: '只测试登录链路（浏览器 + CF + 邮箱验证码），不签到'
+        type: boolean
+        default: false
   schedule:
     # 每 6 小时跑一次（UTC）。冷却 12 小时，所以最多一半的运行会真的点签到。
     # 有 ENZ_API_KEY 时未到时间会直接退出，不启动浏览器，几乎不耗时长。
@@ -47,8 +52,10 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: |
+          ARGS=""
+          if [ "${{ inputs.login_only }}" = "true" ]; then ARGS="--login"; fi
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
-            python -u enz_renew.py
+            python -u enz_renew.py $ARGS
 
       - name: 失败时上传截图
         if: failure()
