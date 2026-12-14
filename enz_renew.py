@@ -46,7 +46,7 @@ ENZ_STATE          state.json 路径，默认脚本同目录
 ENZ_STATE_B64      base64 的 state.json（CI Secret 用）
 ENZ_OTP            邮箱验证码（可选；不填则走自动取码/交互输入）
 ENZ_MAIL_TOKEN     临时邮箱的地址 JWT —— 配了就能自动收验证码，实现全自动登录
-ENZ_MAIL_API       邮箱接口地址，默认 https://maliapi.499579983.workers.dev
+ENZ_MAIL_API       邮箱接口地址，默认 https://mailapi.431234.xyz
 ENZ_HEADLESS       true/false，默认 false
 ENZ_BROWSER_CHANNEL chrome / msedge，默认自动探测
 ENZ_PROXY          代理，如 http://127.0.0.1:1081
@@ -99,7 +99,7 @@ STATE_B64 = os.environ.get("ENZ_STATE_B64", "").strip()
 OTP_ENV = os.environ.get("ENZ_OTP", "").strip()
 MAIL_TOKEN = os.environ.get("ENZ_MAIL_TOKEN", "").strip()
 MAIL_API = (os.environ.get("ENZ_MAIL_API") or
-            "https://maliapi.499579983.workers.dev").rstrip("/")
+            "https://mailapi.431234.xyz").rstrip("/")
 HEADLESS = os.environ.get("ENZ_HEADLESS", "false").lower() in ("1", "true", "yes")
 CHANNEL = os.environ.get("ENZ_BROWSER_CHANNEL", "").strip()
 PROXY = os.environ.get("ENZ_PROXY", "").strip()
