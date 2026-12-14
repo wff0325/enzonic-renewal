@@ -64,7 +64,7 @@ next_renew_at    = 冷却结束时间
 接口（cloudflare_temp_email 系）：
 
 ```
-GET https://maliapi.499579983.workers.dev/api/mails?limit=6&offset=0
+GET https://mailapi.431234.xyz/api/mails?limit=6&offset=0
 Authorization: Bearer <ENZ_MAIL_TOKEN>
 ```
 
