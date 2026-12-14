@@ -14,7 +14,7 @@ Enzonic 的免费 Discord 机器人是「签到制」：
 两个关键限制（决定了本脚本的架构）
 -------------------------------
 1. 登录走 Clerk：账号密码 + 【新设备邮箱验证码】。
-   验证码邮件发到 23589@431234.xyz（临时邮箱），本脚本可直接调该邮箱的接口
+   验证码邮件发到该账号绑定的临时邮箱，本脚本可直接调该邮箱的接口
    自动取码（ENZ_MAIL_TOKEN），因此可以完全无人值守登录；
    同时仍然支持「登录一次 → 保存 state.json → 之后复用会话」以省掉登录步骤。
 2. 签到接口明确拒绝 API 密钥：
@@ -103,6 +103,9 @@ MAIL_API = (os.environ.get("ENZ_MAIL_API") or
 HEADLESS = os.environ.get("ENZ_HEADLESS", "false").lower() in ("1", "true", "yes")
 CHANNEL = os.environ.get("ENZ_BROWSER_CHANNEL", "").strip()
 PROXY = os.environ.get("ENZ_PROXY", "").strip()
+if not PROXY and os.environ.get("IS_PROXY", "").lower() == "true":
+    # 兼容 setup_proxy.sh（sing-box）导出的变量：IS_PROXY=true + PROXY_SERVER=socks5://...
+    PROXY = os.environ.get("PROXY_SERVER") or "socks5://127.0.0.1:1080"
 TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "").strip()
 TG_CHAT_ID = os.environ.get("TG_CHAT_ID", "").strip()
 
