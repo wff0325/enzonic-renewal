@@ -10,7 +10,7 @@ on:
       use_proxy:
         description: '本次走 NODE_LINK 代理'
         type: boolean
-        default: false
+        default: true
       tg_test:
         description: '发一条 Telegram 测试通知，验证机器人配置'
         type: boolean
@@ -49,8 +49,8 @@ jobs:
           pip install patchright 'requests[socks]'
           python -m patchright install --with-deps chromium
 
-      # 默认关闭：机房直连已实测能过 CF。
-      # 需要时把仓库变量 USE_PROXY 设为 true，或手动运行时勾选 use_proxy。
+      # 默认开启：手动运行时 use_proxy 默认勾选，直接走代理。
+      # 想临时直连：取消勾选 use_proxy；想永久直连：把仓库变量 USE_PROXY 设为 false 并改回 default: false。
       # 脚本失败会自动降级为直连（continue-on-error），不会让整次运行挂掉。
       - name: 设置 sing-box 代理（可选）
         if: ${{ vars.USE_PROXY == 'true' || inputs.use_proxy }}
