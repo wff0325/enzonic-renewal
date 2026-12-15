@@ -3,18 +3,10 @@ name: Enzonic Bot Check-in
 on:
   workflow_dispatch:
     inputs:
-      login_only:
-        description: '只测试登录链路（浏览器 + CF + 邮箱验证码），不签到'
-        type: boolean
-        default: false
       use_proxy:
-        description: '本次走 NODE_LINK 代理'
+        description: '本次走 NODE_LINK 代理（默认已勾选）'
         type: boolean
         default: true
-      tg_test:
-        description: '发一条 Telegram 测试通知，验证机器人配置'
-        type: boolean
-        default: false
   schedule:
     # 每 6 小时跑一次（UTC），避开整点拥堵用 17 分。
     # 冷却 12 小时，所以最多一半的运行会真的点签到。
@@ -74,10 +66,8 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           TG_API_BASE: ${{ vars.TG_API_BASE }}
         run: |
-          ARGS=""
-          if [ "${{ inputs.login_only }}" = "true" ]; then ARGS="--login"; fi
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
-            python -u enz_renew.py $ARGS
+            python -u enz_renew.py
 
       - name: 失败时上传截图
         if: failure()
@@ -86,19 +76,6 @@ jobs:
           name: failure-screenshot
           path: login_failed.png
           if-no-files-found: ignore
-
-      # 手动验证 Telegram 机器人是否配好（勾选 tg_test 时执行）
-      - name: Telegram 测试通知
-        if: ${{ inputs.tg_test }}
-        env:
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-          TG_API_BASE: ${{ vars.TG_API_BASE }}
-        run: |
-          curl -sS --max-time 20 -X POST \
-            "${TG_API_BASE:-https://api.telegram.org}/bot${TG_BOT_TOKEN}/sendMessage" \
-            -d "chat_id=${TG_CHAT_ID}" \
-            -d "text=Enzonic 签到脚本：Telegram 通知已接通 ✅" | head -c 500
 
       # 更新仓库里的时间戳，避免仓库长期无提交被 GitHub 暂停定时任务
       - name: 更新时间戳
