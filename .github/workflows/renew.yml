@@ -15,10 +15,10 @@ on:
         description: '发一条 Telegram 测试通知，验证机器人配置'
         type: boolean
         default: false
-  schedule:
+  #schedule:
     # 每 6 小时跑一次（UTC）。冷却 12 小时，所以最多一半的运行会真的点签到。
     # 有 ENZ_API_KEY 时未到时间会直接退出，不启动浏览器，几乎不耗时长。
-    - cron: '0 */6 * * *'
+    #- cron: '0 */6 * * *'
 
 concurrency:
   group: enzonic-checkin
