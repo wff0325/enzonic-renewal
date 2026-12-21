@@ -558,6 +558,78 @@ def _btn_clickable(page):
         return False, str(e)[:80]
 
 
+def dismiss_overlays(page):
+    """关掉挡住签到按钮的浮层。返回关掉了几个。
+
+    面板里会出现 .scrim.open 这类遮罩（通常是引导提示/公告/确认框），
+    它会一直挂着拦截鼠标事件，force 点击也不会生效。
+    处理顺序：点浮层里的关闭按钮 → 按 Esc → 直接移除遮挡 DOM 节点。
+    """
+    closed = 0
+    scrims = page.locator(".scrim.open, [class*='scrim'][class*='open']")
+    try:
+        n = scrims.count()
+    except Exception:
+        return 0
+    if n == 0:
+        return 0
+
+    # 先记录遮挡物的结构，方便日志里看清是什么
+    try:
+        info = scrims.first.evaluate("""el => {
+            const txt = (el.innerText || '').trim().slice(0, 120);
+            const kids = [...el.querySelectorAll('[role],[class]')]
+                .slice(0, 8).map(k => k.tagName + '.' + String(k.className).slice(0, 30));
+            return { cls: String(el.className).slice(0, 80), txt, kids };
+        }""")
+        log(f"检测到浮层: class={info.get('cls')} 文本={info.get('txt')}")
+    except Exception:
+        pass
+
+    # 1) 浮层里的关闭类按钮
+    for sel in ("button[aria-label*='lose' i]", "button[aria-label*='关闭']",
+                "[class*='close' i] button", "button[class*='close' i]",
+                "button:has-text('Got it')", "button:has-text('知道了')",
+                "button:has-text('Close')", "button:has-text('关闭')"):
+        try:
+            cand = page.locator(sel)
+            if cand.count() > 0 and cand.first.is_visible():
+                cand.first.click(timeout=3000, force=True)
+                log(f"浮层已关闭（{sel}）")
+                closed += 1
+                time.sleep(1)
+                break
+        except Exception:
+            continue
+
+    # 2) Esc
+    if closed == 0:
+        try:
+            page.keyboard.press("Escape")
+            time.sleep(1)
+            if page.locator(".scrim.open").count() == 0:
+                log("浮层已关闭（Esc）")
+                closed += 1
+        except Exception:
+            pass
+
+    # 3) 兜底：从 DOM 里移除遮挡节点（只移除 .scrim 类，不动按钮本身）
+    if page.locator(".scrim.open").count() > 0:
+        try:
+            removed = page.evaluate("""() => {
+                let n = 0;
+                document.querySelectorAll('.scrim.open, [class*="scrim"][class*="open"]')
+                  .forEach(e => { e.remove(); n++; });
+                return n;
+            }""")
+            if removed:
+                log(f"浮层无法正常关闭，已移除 {removed} 个遮挡节点")
+                closed += removed
+        except Exception:
+            pass
+    return closed
+
+
 def click_renew(page):
     """三级降级点击。返回 True 表示已触发点击。
 
@@ -569,13 +641,21 @@ def click_renew(page):
     """
     btn = page.locator(SEL_BTN).first
 
-    # 先等遮挡消失，最多 20 秒
-    for _ in range(10):
-        ok, who = _btn_clickable(page)
+    # 先等遮挡自己消失，最多 8 秒（有些提示会自动收）
+    ok, who = _btn_clickable(page)
+    for _ in range(4):
         if ok:
             break
-        log(f"按钮暂不可点（遮挡/禁用: {who or '未知'}），等待中...")
         time.sleep(2)
+        ok, who = _btn_clickable(page)
+
+    # 还挡着就主动关浮层
+    if not ok and who and "scrim" in who.lower():
+        log(f"签到按钮被浮层遮挡（{who}），尝试关闭...")
+        dismiss_overlays(page)
+        time.sleep(1)
+        ok, who = _btn_clickable(page)
+        log(f"关闭浮层后: {'可点' if ok else '仍不可点（' + (who or '未知') + '）'}")
 
     attempts = [
         ("force-click", lambda: btn.click(timeout=8000, force=True)),
