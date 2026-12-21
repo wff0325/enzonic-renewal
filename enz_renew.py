@@ -536,6 +536,64 @@ def page_status(page):
 
 # ---------------------------------------------------------------- 签到
 
+def _btn_clickable(page):
+    """按钮是否真的接收点击：可见 + 没 disabled + 命中测试落在按钮自己身上。"""
+    try:
+        btn = page.locator(SEL_BTN).first
+        if not btn.is_visible() or btn.is_disabled():
+            return False, ""
+        # 命中测试：中心点 elementFromPoint 不是按钮本身说明被浮层挡住
+        covered_by = btn.evaluate("""el => {
+            const r = el.getBoundingClientRect();
+            const x = r.left + r.width / 2, y = r.top + r.height / 2;
+            const hit = document.elementFromPoint(x, y);
+            if (!hit) return "null";
+            if (el === hit || el.contains(hit)) return "";
+            const d = hit.closest('[data-testid],[class],[role]');
+            return (hit.tagName + (d && d.className ? '.' + String(d.className).slice(0, 40) : '')).slice(0, 80);
+        }""")
+        # 返回 "" 表示没遮挡；返回别的字符串是挡住它的元素
+        return (not covered_by), covered_by
+    except Exception as e:
+        return False, str(e)[:80]
+
+
+def click_renew(page):
+    """三级降级点击。返回 True 表示已触发点击。
+
+    面板按钮带脉冲动画，元素永不进入稳定状态，Playwright 默认 click 会一直等；
+    有时还会有 toast/遮罩浮在按钮上。逐级降级：
+      1. 等浮层消失 + force 点击（跳过稳定性等待，仍走真实鼠标事件）
+      2. dispatch_event 直接派发 click 事件
+      3. 先 JS 点一次，再补一次 force
+    """
+    btn = page.locator(SEL_BTN).first
+
+    # 先等遮挡消失，最多 20 秒
+    for _ in range(10):
+        ok, who = _btn_clickable(page)
+        if ok:
+            break
+        log(f"按钮暂不可点（遮挡/禁用: {who or '未知'}），等待中...")
+        time.sleep(2)
+
+    attempts = [
+        ("force-click", lambda: btn.click(timeout=8000, force=True)),
+        ("dispatch-event", lambda: btn.dispatch_event("click", timeout=5000)),
+        ("js-click", lambda: btn.evaluate("el => el.click()")),
+    ]
+    for name, fn in attempts:
+        try:
+            fn()
+            log(f"已触发签到点击（{name}）")
+            time.sleep(1)
+            return True
+        except Exception as e:
+            log(f"  {name} 失败: {str(e)[:120]}")
+            time.sleep(1)
+    return False
+
+
 def do_renew(page):
     st = page_status(page)
     log(f"页面状态: 剩余={st['left'] or '?'} 在线至={st['until'] or '?'} 提示={st['hint'][:70]}")
@@ -562,10 +620,13 @@ def do_renew(page):
     old_until = st["until"]
     old_raw = (api_status() or {}).get("renewal", {}).get("expires_at")
     log("点击「让我的机器人保持在线」...")
-    try:
-        page.locator(SEL_BTN).first.click(timeout=15000)
-    except Exception as e:
-        log(f"点击失败: {str(e)[:160]}")
+    if not click_renew(page):
+        log("点击失败，签到未执行")
+        try:
+            page.screenshot(path=os.path.join(HERE, "login_failed.png"), full_page=True)
+            log("已保存现场截图 login_failed.png")
+        except Exception:
+            pass
         return False, st
 
     # 结果以「到期时间真的变了」为准。只看提示语会误判：
