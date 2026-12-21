@@ -491,6 +491,10 @@ def login(page, ctx, mailbox=None):
 # ---------------------------------------------------------------- 页面状态
 
 EXPIRY_RE = re.compile(r"在线至\s*(\d{1,2}月\d{1,2}日\s*\d{1,2}:\d{2})")
+# 英文回退：面板按浏览器语言渲染，runner 默认 en-US 时是
+# "left · online until Dec 28, 05:20 PM"（toLocaleString 格式随语言略有差异）
+EXPIRY_EN_RE = re.compile(
+    r"online until\s+([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{1,2}:\d{2}\s*(?:AM|PM)?)", re.I)
 
 
 def page_status(page):
@@ -500,13 +504,14 @@ def page_status(page):
     except Exception:
         return st
 
-    m = EXPIRY_RE.search(txt)
+    m = EXPIRY_RE.search(txt) or EXPIRY_EN_RE.search(txt)
     if m:
         st["until"] = m.group(1).strip()
 
     lines = [x.strip() for x in txt.split("\n")]
     for i, line in enumerate(lines):
-        if "剩余" in line and "在线至" in line:
+        if ("剩余" in line and "在线至" in line) or \
+           ("left" in line and "online until" in line.lower()):
             prev = [x for x in lines[max(0, i - 3):i] if x]
             if prev:
                 st["left"] = prev[-1]
@@ -529,7 +534,7 @@ def page_status(page):
         pass
 
     if any(k in st["hint"] for k in ("下一次签到", "已续费", "Already renewed",
-                                     "最大", "maximum")):
+                                     "Next check-in opens", "最大", "maximum")):
         st["cooldown"] = True
     return st
 
@@ -775,7 +780,8 @@ def main():
         mailbox = None
         try:
             browser = launch(p)
-            kwargs = {"viewport": {"width": 1440, "height": 900}}
+            kwargs = {"viewport": {"width": 1440, "height": 900},
+                      "locale": "zh-CN", "timezone_id": "Asia/Shanghai"}
             if os.path.exists(STATE_PATH):
                 kwargs["storage_state"] = STATE_PATH
                 log(f"载入会话: {STATE_PATH}")
