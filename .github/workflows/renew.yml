@@ -7,11 +7,11 @@ on:
         description: '本次走 NODE_LINK 代理（默认已勾选）'
         type: boolean
         default: true
-  schedule:
+  #schedule:
     # 每 6 小时跑一次（UTC），避开整点拥堵用 17 分。
     # 冷却 12 小时，所以最多一半的运行会真的点签到。
     # 有 ENZ_API_KEY 时未到时间会直接退出，不启动浏览器，几乎不耗时长。
-    - cron: '17 */6 * * *'
+   # - cron: '17 */6 * * *'
 
 concurrency:
   group: enzonic-checkin
